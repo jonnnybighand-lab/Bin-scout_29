@@ -1,1 +1,407 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Bin Scout</title><script>location.replace(/android/i.test(navigator.userAgent)?"android.html":"iphone.html")</script><p><a href="iphone.html">iPhone</a></p><p><a href="android.html">Android</a></p>
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bin Scout</title>
+<meta name="claude:search" content="A hands-free home inventory app. Put objects in front of a phone camera, have AI name them, file them into QR-labelled bins, tag them keep, discard, donate or sell, and search them by thumbnail.">
+<style>
+:root{--bg:#e9edf0;--card:#fff;--ink:#14232f;--line:#b8c3cc;--tag:#ffd23f;color-scheme:light dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a22;--card:#1a2833;--ink:#eef3f6;--line:#3a4d5c}}
+:root[data-theme=dark]{--bg:#101a22;--card:#1a2833;--ink:#eef3f6;--line:#3a4d5c}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px system-ui,sans-serif;padding:10px}
+button,input,select,label.b{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:6px;padding:10px;max-width:100%}
+.go{background:var(--tag);color:#14232f;border-color:#14232f;font-weight:700}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.row>*{flex:1}
+video{width:100%;max-height:50vh;background:#000;border-radius:8px}
+#msg{font-size:1.5rem;font-weight:700;min-height:2em}
+#grid button{display:flex;gap:10px;align-items:center;width:100%;margin:6px 0;text-align:left}#grid img{width:76px;height:76px;object-fit:cover;flex:none}#grid span{white-space:pre-line;min-width:0}
+.bin{background:var(--card);border:3px solid var(--ink);border-top:0;border-radius:0 0 18px 18px;padding:10px;margin:24px 8px}
+.bin::before{content:'';display:block;height:18px;background:var(--tag);border:3px solid var(--ink);border-radius:6px;margin:-12px -20px 8px}
+.bin img{width:130px;display:block;margin:auto}.bin .thumbs{display:flex;gap:4px;overflow-x:auto}.bin .thumbs img{width:56px;height:56px;object-fit:cover;margin:0}
+.bin .name{width:100%;box-sizing:border-box;font-weight:700;text-align:center}
+dialog{background:var(--card);color:var(--ink);width:90%;border-radius:8px}dialog img{width:100%}
+[hidden]{display:none!important}
+#grid.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}#grid.tiles button{flex-direction:column;gap:4px;margin:0;padding:4px;font-size:.75rem;text-align:center}#grid.tiles img{width:100%;height:auto;aspect-ratio:1}#grid.tiles span{overflow-wrap:anywhere}
+body{font-family:Barlow,system-ui,sans-serif;max-width:640px;margin:auto}
+button,input,select,label.b{border-radius:14px;border-width:1.5px;min-height:48px}button,label.b{font-weight:600;text-align:center;cursor:pointer}
+header{display:flex;align-items:center;gap:12px;background:#163a4a;color:#fff;border-radius:18px;padding:10px 14px}header b{font-size:1.4rem}header button{background:#ffd23f;color:#14232f;border:0}
+nav button{font-size:.95rem}nav button.on{background:#163a4a;color:#fff;border-color:#ffd23f}
+.tile{display:block;width:100%;margin:12px 0;padding:18px;text-align:left;font-size:1.35rem;border:0;border-left:14px solid #ffd23f;border-radius:16px}.tile small{display:block;font-size:.95rem;font-weight:400;opacity:.8}
+#msg{background:var(--card);border-radius:16px;padding:14px;margin:8px 0}#help h3{margin:18px 0 4px}
+#vw{position:relative;width:fit-content;max-width:100%;margin:auto}#vw video{display:block;width:auto;max-width:100%}#box{display:none;position:absolute;inset:15%;border:4px dashed #ffd23f;box-shadow:0 0 0 999px #0009;pointer-events:none}#vw{overflow:hidden}#vw.on #box{display:block}
+input[type=checkbox]{min-height:0;width:22px;height:22px;vertical-align:middle}
+nav.row{position:fixed;left:0;right:0;bottom:0;margin:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1.5px solid var(--line);z-index:5}body{padding-bottom:88px}summary{padding:14px;font-weight:700;border:1.5px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;margin:8px 0}h4{margin:18px 0 4px}
+#home .tile:nth-of-type(2){border-left-color:#2a9d8f}#home .tile:nth-of-type(3){border-left-color:#c8924a}#home .tile:nth-of-type(4){border-left-color:#e4572e}#home .tile:nth-of-type(5){border-left-color:#5b7db1}
+</style><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet"></head><body>
+<header><button data-t="home">🏠 Home</button><b>Bin Scout<small id="ver" style="display:block;font-size:12px;font-weight:600">v2.9 · Claude</small></b><button data-t="notes" style="margin-left:auto">📝 Notes</button></header>
+<nav class="row"><button data-t="scan">Scan</button><button data-t="find">Find</button><button data-t="bins">Bins</button><button data-t="notes">Notes</button></nav>
+
+<section id="home">
+<svg id="hero" viewBox="0 0 360 172" role="img" aria-label="Snap an item, store it in a bin, find it later" style="display:block;width:100%;margin:10px 0;background:#163a4a;border-radius:20px;font-family:system-ui,sans-serif"><g transform="translate(8 8)"><g transform="translate(0 0)"><rect x="4" y="6" width="96" height="96" rx="22" fill="#fff"/><rect x="30" y="20" width="44" height="68" rx="8" fill="#163a4a"/><rect x="35" y="28" width="34" height="48" rx="3" fill="#bfe3f0"/><path d="M44 46h16l-2 20H46z" fill="#e4572e"/><circle cx="52" cy="82" r="3" fill="#fff"/><text x="52" y="124" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">Snap</text></g><g transform="translate(120 0)"><rect x="4" y="6" width="96" height="96" rx="22" fill="#fff"/><path d="M22 44h60v44H22z" fill="#c8924a"/><path d="M18 32h68v14H18z" fill="#ffd23f"/><rect x="40" y="55" width="24" height="24" fill="#fff"/><path d="M43 58h7v7h-7zM55 58h6v6h-6zM43 70h6v6h-6zM53 67h4v4h-4zM57 72h4v4h-4z" fill="#14232f"/><text x="52" y="124" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">Store</text></g><g transform="translate(240 0)"><rect x="4" y="6" width="96" height="96" rx="22" fill="#fff"/><circle cx="47" cy="49" r="22" fill="#bfe3f0" stroke="#163a4a" stroke-width="7"/><path d="M63 66l17 18" stroke="#163a4a" stroke-width="10" stroke-linecap="round"/><path d="M38 49l7 7 12-14" fill="none" stroke="#1f8a4c" stroke-width="5"/><text x="52" y="124" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">Find</text></g><path d="M103 54h14m-5-5 5 5-5 5M223 54h14m-5-5 5 5-5 5" fill="none" stroke="#ffd23f" stroke-width="3"/></g><text x="180" y="158" text-anchor="middle" font-size="14" fill="#ffd23f">Know what you have and where it is</text></svg>
+<button class="tile" data-t="scan">📷 Add items<small>Show things to the camera and they’re named and saved</small></button>
+<button class="tile" data-t="find">🔍 Find something<small>Search by name or look through pictures</small></button>
+<button class="tile" data-t="bins">📦 My bins<small>Locations, labels, note sheets and backups</small></button>
+<button class="tile" data-t="notes">📝 Notes and to-dos<small>Reminders for next time: typed, voice, video or picture</small></button>
+<button class="tile" data-t="help">❓ How to use it<small>What each button and voice command does</small></button>
+</section>
+<section id="notes" hidden>
+<h3>Notes and to-dos</h3>
+<div class="row"><input id="mt" placeholder="Type a note or to-do"><button class="go" id="madd">Add</button></div>
+<div class="row"><button id="mrec">Record voice note</button><label class="b">Video note<input hidden type="file" id="mvid" accept="video/*" capture="environment"></label><button class="go" onclick="document.getElementById('pad').scrollIntoView({block:'center'})">✏️ Write with pen</button><label class="b">Photo of a note<input hidden type="file" id="mpic" accept="image/*" capture="environment"></label></div>
+<h4>Draw with pen</h4><div class="row"><button id="ppen" class="on">Pen</button><button id="pera">Eraser</button><button id="pundo">Undo</button><button id="pclr">Clear</button></div>
+<canvas id="pad" width="900" height="900" aria-label="Drawing pad" style="display:block;width:100%;background:#fff;border:2px solid var(--line);border-radius:14px;touch-action:none;-webkit-user-select:none;user-select:none"></canvas>
+<div class="row"><button class="go" id="psave">Save drawing to notes</button></div>
+<div id="ml"></div>
+</section>
+<section id="help" hidden>
+<h3>Add items</h3><p>Start hands-free, then hold one item still in front of the camera. You can also take a single photo, record a video, or batch capture a whole bin.</p>
+<h3>Voice commands</h3><p>“yes” keeps the name. “no” renames it. Say a note, or “no note”. “keep”, “discard”, “donate” or “sell” tags it. “delete”, “again”, “read note”, “bin note …”, “move to Bin 1”, “move all to Bin 1”, “where is my …”, “stop scanning”, “home”.</p>
+<p>Hands-free filing: “shoot”, “add to Bin 1”, “take away from Bin 1”, “switch to Bin 2”, “switch” (back to the last bin), “new bin”, “sort”, “next”, “which bin”.</p>
+<h3>Notes and to-dos</h3><p>Keep reminders for next time. While scanning, say “to do …” or “read my to-dos”. Tick an entry when it is done.</p>
+<h3>Find</h3><p>Type or speak a name. Each result shows its bin and location. Tap it for the picture. Show all thumbnails lets you browse by sight.</p>
+<h3>Bins</h3><p>Add a bin and its location. Save label prints its QR code. Note sheet holds typed, voice, video and handwritten notes. Transfer or merge moves items between bins.</p>
+<h3>Keeping your data safe</h3><p>Restore replaces everything with a backup; Merge adds to what you have. Printable inventory saves a page with every bin, QR code and item; open it and print. Items save on this phone automatically. Save backup often. Merge a backup adds a saved file back in.</p>
+</section>
+<section id="scan" hidden>
+<label>Filling bin <select id="cur"></select></label>
+<div id="msg" aria-live="assertive">Ready</div>
+<div class="row"><button class="go" id="start">Start hands-free</button><button id="snap">Take single photo</button></div>
+<label><input type="checkbox" id="focus"> Focus on what I’m holding</label>
+<div id="vw"><video id="v" playsinline muted></video><div id="box"></div></div>
+<button class="go" id="now" style="display:none;width:100%;margin:8px 0">Take picture now</button>
+<div class="row"><select id="cam" aria-label="Camera"><option value="environment">Back camera</option><option value="user">Front camera</option></select></div>
+<div class="row"><select id="trig"><option value="say">Take a picture when I say “shoot”</option><option value="auto">Take pictures automatically</option></select></div>
+<button id="lastpic" hidden style="width:100%"></button>
+<div class="row"><input id="typed" placeholder="Type a note for the last item"></div>
+<details><summary>More ways to add items</summary><div class="row"><label class="b go">Batch capture a bin (handheld)<input hidden type="file" accept="image/*" capture="environment" id="batch"></label></div>
+<div class="row"><label class="b">Take photo<input hidden type="file" accept="image/*" capture="environment" id="photo"></label><label class="b">Record video<input hidden type="file" accept="video/*" capture="environment" id="vid"></label></div>
+<div class="row"><button id="rev">Check last names aloud</button></div>
+<div class="row"><button class="go" id="sweep">10-second scan (several items)</button></div>
+</details><details><summary>Voice commands</summary><p>Say: “keep”, “donate”, “sell”, “discard”, “no” (then the right name), “call it …”, “note …”, “delete”, “again”, “read note” (then hold up your handwritten note), “stop scanning”, “bin note …”, “move to Bin 1”, or “move all to Bin 1”.</p></details>
+</section>
+
+<section id="find" hidden>
+<div class="row"><input id="q" placeholder="Search name, note, bin, place"><select id="ft"><option value="">All tags</option><option>keep</option><option>discard</option><option>donate</option><option>sell</option></select></div>
+<div class="row"><select id="fb"></select><button class="go" id="vs">Speak search</button></div>
+<div class="row"><button id="all">Show all thumbnails</button></div>
+<div class="row"><button id="sel">Select items</button></div>
+<div id="selbar" hidden><div class="row"><button id="selall">Select all shown</button><select id="seldest"></select></div><div class="row"><button class="go" id="selmove">Move</button><button id="seldel">Delete</button></div></div>
+<p id="count"></p><div id="grid"></div>
+</section>
+
+<section id="bins" hidden>
+<div class="row"><input id="bn" placeholder="Name (blank = automatic)"><input id="bl" placeholder="Location"><button class="go" id="add">Add bin</button></div>
+<div id="list"></div>
+<h4>Backups and sharing</h4><p id="lb"></p>
+<div class="row"><label class="b">Restore backup (replace all)<input hidden type="file" id="full" accept=".json"></label><button id="print">Printable inventory</button></div>
+<div class="row"><button id="save">Save backup</button><label class="b">Merge a backup<input hidden type="file" id="rest" accept=".json"></label></div>
+<div class="row"><button id="up">Save to cloud</button><button id="down">Merge from cloud</button><button id="share">Share item list</button></div>
+<div class="row"><button id="reset">Reset all items to 0</button></div>
+</section>
+<dialog id="dlg"></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+const $=id=>document.getElementById(id),TAGS=['keep','discard','donate','sell'];
+let db,items=[],bins=[],cur='temp',last=null,naming=false,busy=false,stream,timer,rec,prev,shot,linking=null,lastCode='',picks=null;
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+let talking=0,armed=true,calm=0,waiting=0;
+function say(t){$('msg').textContent=t;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),id=++talking,done=()=>{if(talking===id)talking=0};let n=id;u.onend=u.onerror=done;setTimeout(done,1500+t.length*90);speechSynthesis.speak(u)}catch(e){talking=0}}
+
+// storage: every change is written at once
+const store=()=>db.transaction('r','readwrite').objectStore('r');
+function put(o,keep){if(!keep)o.at=Date.now();if(!db)return;try{store().put(o).onerror=()=>say('Save failed. Make a backup.')}catch(e){say('Save failed. Phone storage may be full.')}}
+function drop(o){items=items.filter(x=>x!==o);if(db)store().delete(o.id);draw()}
+function load(){const fin=()=>{if(!bins.some(b=>b.id==='temp'))bins.unshift({id:'temp',type:'bin',name:'Temporary Bin 1',loc:'Holding area'});draw()};
+try{const r=indexedDB.open('binscout',1);r.onupgradeneeded=()=>r.result.createObjectStore('r',{keyPath:'id'});r.onerror=()=>{fin();say('Storage is blocked. Nothing will be saved.')};
+r.onsuccess=()=>{db=r.result;store().getAll().onsuccess=e=>{for(const o of e.target.result)o.type==='memo'?memo=o:(o.type==='bin'?bins:items).push(o);fin()};navigator.storage?.persist?.()}}catch(e){fin();say('Storage is blocked.')}}
+
+function canvas(src,w,h,max=900){const s=Math.min(1,max/Math.max(w,h)),c=el('canvas',{width:w*s,height:h*s});c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c}
+const blob=c=>new Promise(r=>c.toBlob(r,'image/jpeg',.8));
+async function torch(on){try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:on}]})}catch(e){}}
+
+async function identify(c,frames,auto){
+ if(busy)return;busy=true;const had=items.length;say(frames?'Looking':'Picture taken. Looking');
+ try{const ai=await window.claude?.use('sample');if(!ai)throw{message:'AI is not available in this view'};
+  const r=await Promise.race([new Promise((_,no)=>setTimeout(()=>no({message:'The AI took too long. Try again.'}),90000)),ai.json('Home inventory. '+(frames==='batch'?'This photo looks into a storage bin. List every separate item you can see, not the bin itself. Give each item "box":[left,top,width,height] as fractions from 0 to 1.':frames?'This image is a grid of video frames numbered 0-5, left to right, top to bottom. List every distinct object once.':'Name only the object being held up or placed in front of the camera. Ignore the room, furniture, bare hands and loose paper notes.')+' Reply only with JSON {"items":[{"name":"short name","details":"brand, colour, visible text, category, other common names","frame":0}]}. Empty list if there is no object.',{images:[await blob(c)]})]);
+  const found=r.items||[];
+  for(const f of found){let pic=c;
+   if(frames==='batch'){const [x,y,w,h]=(Array.isArray(f.box)?f.box:[0,0,1,1]).map(n=>Math.min(1,Math.max(0,+n||0))),sw=Math.max(20,Math.min(w,1-x)*c.width),sh=Math.max(20,Math.min(h,1-y)*c.height),s=Math.min(1,400/Math.max(sw,sh));pic=el('canvas',{width:sw*s,height:sh*s});pic.getContext('2d').drawImage(c,x*c.width,y*c.height,sw,sh,0,0,pic.width,pic.height)}
+   else if(frames){const n=Math.min(5,Math.max(0,f.frame|0));pic=el('canvas',{width:400,height:300});pic.getContext('2d').drawImage(c,(n%3)*400,(n/3|0)*300,400,300,0,0,400,300)}
+   last={id:crypto.randomUUID(),type:'item',name:String(f.name),ai:String(f.name),details:String(f.details||''),note:'',tag:'',bin:cur,img:pic.toDataURL('image/jpeg',.8),full:frames==='batch'?canvas(c,c.width,c.height,700).toDataURL('image/jpeg',.6):''};items.push(last);put(last)}
+  draw();if(found.length&&(frames||!timer))review(items.slice(-found.length));else if(!found.length&&auto)$('msg').textContent='Ready for the next item';else say(!found.length?'I could not identify an object. Try again.':frames?'Saved '+found.length+' items: '+found.map(f=>f.name).join(', '):auto?last.name:'I see '+last.name+'. Say a note, say no to rename, or wait to keep this name.');if(found.length&&!frames)waiting=Date.now()+(auto?2000:5000);
+ }catch(e){const why=' ('+(e.code||e.name||'error')+': '+(e.message||'no details')+')';if(!frames&&items.length===had){last={id:crypto.randomUUID(),type:'item',name:'Item '+(had+1),ai:'',details:'',note:'',tag:'',bin:cur,img:c.toDataURL('image/jpeg',.8),full:''};items.push(last);put(last);draw();say('Photo saved as '+last.name+', but it was not identified. Tap it to rename.'+why)}else say('Not identified.'+why)}
+ busy=false}
+
+async function grab(auto){const v=$('v');if(!v.videoWidth)return say('Start the camera first');if(stream?.getVideoTracks()[0].getCapabilities?.().torch){await torch(true);await new Promise(r=>setTimeout(r,500))}let c=canvas(v,v.videoWidth,v.videoHeight);shutter();if($('focus').checked){const f=el('canvas',{width:c.width*.7,height:c.height*.7});f.getContext('2d').drawImage(c,c.width*.15,c.height*.15,f.width,f.height,0,0,f.width,f.height);c=f}await identify(c,false,auto===true);await torch(false)}
+
+async function code(c){try{if('BarcodeDetector'in window){const r=await new BarcodeDetector().detect(c);if(r[0])return r[0].rawValue}}catch(e){}
+ if(window.jsQR){const d=c.getContext('2d').getImageData(0,0,c.width,c.height);return jsQR(d.data,d.width,d.height)?.data}}
+function onCode(x){if(linking){linking.code=x;put(linking);cur=linking.id;say('Code linked to '+linking.name);linking=null}
+ else{let b=bins.find(b=>b.code===x||'binscout:'+b.id===x||b.alias?.includes(x));if(!b){b={id:crypto.randomUUID(),type:'bin',name:'Bin '+x.slice(-6),loc:'',code:x};bins.push(b);put(b)}cur=b.id;say('Now filling '+b.name+(b.loc?', in '+b.loc:'')+'. '+items.filter(o=>o.bin===b.id).length+' items. '+(b.notes||[]).filter(n=>n.type==='text').map(n=>n.data).join('. '))}draw()}
+
+async function readNote(){const v=$('v'),o=last;if(busy||!o||!v.videoWidth)return;busy=true;waiting=0;naming=false;
+ say('Hold up your note');await new Promise(r=>setTimeout(r,5000));
+ try{const ai=await window.claude.use('sample');await torch(true);await new Promise(r=>setTimeout(r,500));const c=canvas(v,v.videoWidth,v.videoHeight);await torch(false);
+  const text=String((await ai.json('Transcribe the handwritten or printed note in this photo. Reply only with JSON {"text":""}, empty if unreadable.',{images:[await blob(c)]})).text||'');
+  if(text){o.note=(o.note+' '+text).trim();put(o);draw();say(o.name+'. Note: '+text)}else say('I could not read it. Say read note to try again.')
+ }catch(e){say('Note not read. Try again.')}
+ armed=false;shot=null;busy=false}
+
+async function tick(){if(rv)return;const v=$('v');if(document.activeElement===$('typed'))return;if(waiting){if(talking||busy)waiting=Date.now()+5000;else if(Date.now()>waiting){waiting=0;naming=false;say('Saved '+last.name+' to '+bins.find(b=>b.id===last.bin).name+'. Next item.')}return}
+ if(busy||naming||talking||!v.videoWidth)return;
+ const x=await code(canvas(v,v.videoWidth,v.videoHeight,640));
+ if(x){if(x!==lastCode||linking){lastCode=x;onCode(x)}return}
+ if($('trig').value==='say')return;
+ const g=el('canvas',{width:32,height:32}).getContext('2d'),W=v.videoWidth,H=v.videoHeight;g.drawImage(v,W*.2,H*.2,W*.6,H*.6,0,0,32,32);const d=g.getImageData(0,0,32,32).data;
+ const diff=(a,b)=>!a||!b?99:a.reduce((s,n,i)=>s+Math.abs(n-b[i]),0)/a.length;
+ if(!prev){prev=d;return}const move=diff(d,prev);prev=d;
+ if(move>7){armed=true;calm=0;$('msg').textContent='Hold it still';return}
+ if(++calm&&armed&&diff(d,shot)>7){armed=false;shot=d;grab(true)}}
+
+function heard(t){t=t.trim().toLowerCase().replace(/[.!?]$/,'');
+ if(/^stop( scanning)?$/.test(t)){endReview();if(timer)$('start').click();return}
+ const mv=t.match(/^move (all |it |this )?to (.+)/);
+ if(mv){const words=['zero','one','two','three','four','five','six','seven','eight','nine','ten'],want=mv[2].split(' ').map(w=>words.includes(w)?words.indexOf(w):w).join(' '),b=bins.find(x=>x.name.toLowerCase()===want);
+  if(!b)return say('I have no bin called '+want);const list=mv[1]==='all '?items.filter(o=>o.bin==='temp'):last?[last]:[];waiting=0;naming=false;return move(list,b)}
+ const bn=t.match(/^bin note (.+)/);if(bn){const b=bins.find(x=>x.id===cur);addNote(b,'text',bn[1]);waiting=0;naming=false;return say('Note added to '+b.name+': '+bn[1])}
+ if(/^(go )?home$/.test(t))return goHome();
+ const ask=t.match(/^(?:find|where is|where are|where's) (.+)/);if(ask){waiting=0;naming=false;return answer(ask[1])}
+ if(/^(shoot|snap|capture|take (a |the )?(picture|photo|pic|shot))$/.test(t)){if(busy||!timer)return;endReview();waiting=0;naming=false;return grab()}
+ const nums={one:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10};
+ const findBin=x=>{const want=x.replace(/\bbin ?(\w+)$/,(m,w)=>'bin '+(nums[w]||w));return /^(temporary|unsorted)/.test(want)?bins.find(b=>b.id==='temp'):bins.find(b=>[want,want.replace(/ bin$/,'')].includes(b.name.toLowerCase()))};
+ const setBin=b=>{if(b.id!==cur)prevBin=cur;cur=b.id;draw()},nameOf=id=>bins.find(b=>b.id===id)?.name;
+ const nextUnsorted=(intro='')=>{const list=items.filter(o=>o.bin==='temp'),o=list[(list.indexOf(last)+1)%list.length];waiting=0;naming=false;if(!o){sorting=false;return say(intro+'Nothing left unsorted.')}sorting=true;last=o;draw();say(intro+'Unsorted: '+o.name+'. Say add to a bin, or next.')};
+ if(/^(sort|sort unsorted|unsorted|next)$/.test(t))return nextUnsorted();
+ if(/^(what|which) bin( is this| am i (in|on|filling))?$/.test(t))return say('Filling '+nameOf(cur));
+ if(t==='new bin'){let n=1;while(bins.some(b=>b.name==='Bin '+n))n++;const b={id:crypto.randomUUID(),type:'bin',name:'Bin '+n,loc:''};bins.push(b);put(b);sorting=false;setBin(b);return say('Created '+b.name+'. Now filling it.')}
+ const sw=t.match(/^switch(?: (?:to )?(?:the )?(.+))?$/);
+ if(sw){const b=sw[1]?findBin(sw[1]):bins.find(x=>x.id===prevBin&&x.id!==cur)||bins[(bins.findIndex(x=>x.id===cur)+1)%bins.length];if(!b)return say('I have no bin called '+sw[1]);sorting=false;setBin(b);return say('Now filling '+b.name)}
+ const away=t.match(/^(?:take (?:it |this |that )?(?:away |out )(?:from |of )|remove (?:it |this |that )?from )(?:the )?(.+)/);
+ if(away){const b=findBin(away[1]);if(!b)return say('I have no bin called '+away[1]);if(b.id==='temp')return say('It is already unsorted.');const o=last&&last.bin===b.id?last:items.filter(x=>x.bin===b.id).at(-1);if(!o)return say(b.name+' is empty.');last=o;waiting=0;naming=false;o.bin='temp';put(o);draw();return say('Took '+o.name+' out of '+b.name+'. It is now unsorted.')}
+ const st=t.match(/^(?:(?:store|put)(?: it| this| that)?(?: in| into| to)?|(?:add|had|at)(?: it| this| that)? (?:to|into|in))(?: the)? (.+)/);
+ if(st){const b=findBin(st[1]);if(!b)return say('I have no bin called '+st[1]);if(!last||!items.includes(last)){setBin(b);return say('Now filling '+b.name)}waiting=0;naming=false;last.bin=b.id;put(last);
+  if(sorting){draw();return nextUnsorted(last.name+' added to '+b.name+'. ')}setBin(b);return say(last.name+' added to '+b.name)}
+ const td=t.match(/^(?:to[ -]?do|remind me to|note to self|memo)[:,]? (.+)/);if(td){waiting=0;naming=false;addText(td[1]);return say('Added to your to-dos: '+td[1])}
+ if(/^read (my )?(to[ -]?dos?|to[ -]?do list|notes)$/.test(t)){const l=(memo.notes||[]).filter(n=>n.type==='text'&&!n.done);return say(l.length?l.map(n=>n.data).join('. '):'No open to-dos.')}
+ if(/^((scan|sweep)( video)?|(take|shoot|record)( a)? video)$/.test(t))return sweep();
+ if(t==='again'){shot=null;armed=true;return say('Show it again')}
+ if(last&&naming!=='name'&&/^(yes|yeah|yep|correct|okay|ok|save|no,? notes?)$/.test(t)){naming=false;waiting=0;return say('Saved '+last.name+'. Next item.')}
+ const fix=t.match(/^no,? (?:it's |it is )?(.+)/);if(fix&&last&&!naming)t='call it '+fix[1];
+ if(!last)return;let m;
+ if(/^read (the |my )?note$/.test(t))return readNote();
+ const nt=t.match(/^(?:add )?(?:a )?note\b:? ?(.*)/);
+ if(naming==='note'){naming=false;waiting=0;last.note=(last.note+' '+t).trim();m=last.name+'. Note: '+t+'. In '+bins.find(b=>b.id===last.bin).name}
+ else if(naming){naming=false;last.name=t;m='Renamed to '+t+'. Say a note, or say no note.'}
+ else if(nt){if(!nt[1]){naming='note';return say('What is the note?')}waiting=0;last.note=(last.note+' '+nt[1]).trim();m=last.name+'. Note: '+nt[1]+'. In '+bins.find(b=>b.id===last.bin).name}
+ else if(TAGS.includes(t)){last.tag=t;m=last.name+', '+t}
+ else if(t==='no'){naming='name';return say('What is it?')}
+ else if(t.startsWith('call it ')){last.name=t.slice(8);m='Renamed to '+last.name}
+ 
+ else if(t==='delete'){drop(last);last=null;waiting=0;return say('Deleted')}
+ else if(waiting){waiting=0;last.note=(last.note+' '+t).trim();m=last.name+'. Note: '+t}
+ else return;
+ put(last);draw();say(m)}
+
+let prevBin=null,sorting=false,rv=0,queue=[],batchList=[];
+function endReview(){if(!rv)return;clearInterval(rv);rv=0;queue=[];waiting=0;naming=false;if(!timer)rec?.stop()}
+function review(list){endReview();if(!list.length)return say('Nothing to review.');batchList=list;queue=[...list];
+ rv=setInterval(()=>{if(talking){if(waiting)waiting=Date.now()+5000}else if(!waiting||Date.now()>waiting)nextItem()},700);
+ if(!timer)try{rec?.stop();listen()}catch(e){}
+ nextItem(list.length+(list.length===1?' item. ':' items. '))}
+function nextItem(intro=''){naming=false;if(!queue.length){endReview();return say('All names checked.')}
+ last=queue.shift();waiting=Date.now()+5000;say(intro+'I see '+last.name+'. Say yes to keep the name, no to rename, or say a note.')}
+
+let ac;const unlock=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}};
+document.addEventListener('click',unlock);
+function shutter(){const f=el('div',{id:'flash'});f.style.cssText='position:fixed;inset:0;background:#fff;z-index:99;pointer-events:none';document.body.append(f);setTimeout(()=>f.remove(),600);
+ try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=1200;g.gain.value=.4;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.15)}catch(e){}}
+
+function listen(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return false;rec=new R();rec.continuous=true;
+ rec.onspeechstart=()=>{if(waiting&&!talking)waiting=Date.now()+5000};
+ rec.onresult=e=>{if(!talking)heard(e.results[e.results.length-1][0].transcript)};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='audio-capture'){rec.dead=true;say('Voice input is unavailable here.')}};
+ const me=rec;me.onend=()=>{if(me===rec&&(timer||rv)&&!me.dead)try{me.start()}catch(e){}};rec.start();return true}
+
+$('start').onclick=async()=>{
+ endReview();
+ try{speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}
+ if(timer){clearInterval(timer);timer=0;rec?.stop();torch(false);stream.getTracks().forEach(t=>t.stop());waiting=0;naming=false;$('start').textContent='Start hands-free';$('now').style.display='none';say('Scanning stopped');return}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$('cam').value,width:{ideal:1280}}})}catch(e){return say('Live camera is unavailable here. Open this page in Safari or Chrome, or use Take photo.')}
+ $('v').srcObject=stream;await $('v').play();timer=setInterval(tick,600);$('start').textContent='Stop scanning';$('now').style.display='block';
+ try{navigator.wakeLock?.request('screen').catch(()=>{})}catch(e){}
+ const flash=stream.getVideoTracks()[0].getCapabilities?.().torch;say((listen()?($('trig').value==='say'?'Ready. Say shoot.':'Ready. Show me an object.'):'Camera ready. Voice commands are not supported here.')+(flash?' Flash is ready.':' The flash may not work in this browser.'))};
+for(const id of ['cam','trig']){try{const x=localStorage.getItem('bs-'+id);if(x)$(id).value=x}catch(e){}
+ $(id).addEventListener('change',async()=>{try{localStorage.setItem('bs-'+id,$(id).value)}catch(e){}if(id==='cam'&&timer){await $('start').onclick();await $('start').onclick()}})}
+$('snap').onclick=()=>timer?grab():$('photo').click();
+$('now').onclick=()=>{if(busy||!timer)return;endReview();waiting=0;naming=false;grab()};
+{const c=$('pad'),g=c.getContext('2d');let strokes=[],s=null,id=null,type='',erase=false,pen=false;
+const seg=(k,a,b)=>{g.strokeStyle=k.erase?'#fff':'#14232f';g.lineWidth=k.erase?48:2+b[2]*7;g.lineCap='round';g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0]+.1,b[1]);g.stroke()};
+const paint=()=>{g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);for(const k of strokes)k.p.forEach((q,i)=>seg(k,k.p[i-1]||q,q))};
+const pt=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left-c.clientLeft)*c.width/c.clientWidth,(e.clientY-r.top-c.clientTop)*c.height/c.clientHeight,e.pointerType==='pen'&&e.pressure?e.pressure:.5]};
+c.onpointerdown=e=>{if(e.pointerType==='pen'){pen=true;if(s&&type==='touch'){strokes.pop();s=null;paint()}}else if(pen&&e.pointerType==='touch')return;if(s)return;e.preventDefault();id=e.pointerId;type=e.pointerType;try{c.setPointerCapture(id)}catch(x){}s={erase,p:[pt(e)]};strokes.push(s);seg(s,s.p[0],s.p[0])};
+c.onpointermove=e=>{if(!s||e.pointerId!==id)return;const q=pt(e);seg(s,s.p.at(-1),q);s.p.push(q)};
+c.onpointerup=c.onpointercancel=e=>{if(e.pointerId===id)s=null};
+const mode=x=>{erase=x;$('pera').classList.toggle('go',x);$('ppen').classList.toggle('go',!x)};
+$('ppen').onclick=()=>mode(false);$('pera').onclick=()=>mode(true);mode(false);
+$('pundo').onclick=()=>{strokes.pop();s=null;paint()};
+$('pclr').onclick=()=>{strokes=[];s=null;paint()};
+$('psave').onclick=()=>{if(!strokes.some(k=>!k.erase))return say('Draw something first.');addNote(memo,'photo',c.toDataURL('image/jpeg',.85));drawMemo();strokes=[];paint();say('Drawing saved to your notes')};
+paint()}
+$('typed').onchange=e=>{const t=e.target.value.trim();if(!t||!last)return;last.note=(last.note+' '+t).trim();put(last);draw();waiting=0;e.target.value='';e.target.blur();say(last.name+'. Note: '+t)};
+$('batch').onchange=e=>{const f=e.target.files[0];if(!f)return;if(timer)$('start').click();const i=new Image();i.onload=()=>identify(canvas(i,i.width,i.height,1600),'batch');i.src=URL.createObjectURL(f);e.target.value=''};
+$('photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=async()=>{const c=canvas(i,i.width,i.height);const x=await code(c);x?onCode(x):identify(c)};i.src=URL.createObjectURL(f);e.target.value=''};
+async function videoSheet(f){const v=el('video',{muted:true,playsInline:true,preload:'auto'});v.setAttribute('playsinline','');v.style.cssText='position:fixed;width:2px;height:2px;opacity:0;pointer-events:none';document.body.append(v);
+ const wait=(n,ms)=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(Error('The video did not load')),ms);v.addEventListener(n,()=>{clearTimeout(t);res()},{once:true});v.addEventListener('error',()=>{clearTimeout(t);rej(Error('This video format cannot be read'))},{once:true})});
+ const url=URL.createObjectURL(f);
+ try{const meta=wait('loadedmetadata',15000);v.src=url;v.load();await meta;v.play()?.then(()=>v.pause()).catch(()=>{});
+  const d=isFinite(v.duration)?v.duration:10,c=el('canvas',{width:1200,height:600});let got=0;
+  for(let n=0;n<6;n++){say('Reading video, '+(n+1)+' of 6');try{const p=wait('seeked',8000);v.currentTime=Math.min(d*(n+.5)/6,Math.max(0,d-.05));await p;await new Promise(r=>setTimeout(r,200));cell(c,v,n);got++}catch(e){}}
+  if(!got)throw Error('No pictures could be read from the video');return c}
+ finally{v.remove();URL.revokeObjectURL(url)}}
+function cell(c,v,n){const s=Math.min(400/v.videoWidth,300/v.videoHeight);c.getContext('2d').drawImage(v,(n%3)*400,(n/3|0)*300,v.videoWidth*s,v.videoHeight*s)}
+$('vid').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(busy)return say('Still working. Try again in a moment.');endReview();if(timer)$('start').onclick();busy=true;
+ let c;try{c=await videoSheet(f)}catch(x){busy=false;return say(x.message+'. Try the 10 second scan.')}busy=false;identify(c,true)};
+async function sweep(){if(busy)return say('Still working. Try again in a moment.');endReview();if(!timer)await $('start').onclick();if(!timer)return;busy=true;const v=$('v'),c=el('canvas',{width:1200,height:600}),pause=ms=>new Promise(r=>setTimeout(r,ms));
+ await torch(true);say('Ten second scan. Move slowly past your items.');await pause(3000);
+ for(let n=0;n<6&&timer;n++){cell(c,v,n);shutter();await pause(1600)}
+ const done=!!timer;await torch(false);busy=false;if(done)identify(c,true)}
+$('sweep').onclick=sweep;
+
+function qr(b){const q=qrcode(0,'M');q.addData(b.code||'binscout:'+b.id);q.make();return q.createDataURL(8,16)}
+async function give(filename,data){const d=await window.claude?.use('downloads');if(!d)return say('Saving files is unavailable here.');try{await d.save({filename,data});return true}catch(e){say('Not saved.')}}
+function label(b){const i=new Image();i.onload=()=>{const c=el('canvas',{width:600,height:720}),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,600,720);g.drawImage(i,50,20,500,500);g.fillStyle='#000';g.textAlign='center';g.font='bold 52px sans-serif';g.fillText(b.name,300,600,560);g.font='36px sans-serif';g.fillText(b.loc,300,670,560);c.toBlob(x=>give('label-'+b.name.replace(/\W+/g,'-')+'.png',x))};i.src=qr(b)}
+
+function open(o){const d=$('dlg'),n=el('input',{value:o.name}),note=el('input',{value:o.note,placeholder:'Note'}),t=el('select'),b=el('select');
+ ['',...TAGS].forEach(x=>t.add(new Option(x||'No tag',x)));bins.forEach(x=>b.add(new Option(x.name,x.id)));t.value=o.tag;b.value=o.bin;
+ const del=el('button',{textContent:'Delete',onclick:()=>{if(del.textContent==='Delete')del.textContent='Tap again to delete';else{drop(o);d.close()}}});
+ const keep=()=>{Object.assign(o,{name:n.value,note:note.value,tag:t.value,bin:b.value});put(o);draw()};
+ d.replaceChildren(el('img',{src:o.full||o.img,alt:o.name}),el('p',{textContent:'AI identified: '+(o.ai||o.name)+(o.details?'. '+o.details:'')}),el('div',{className:'row'},n,note,t,b),
+  ...(o.notes||[]).map((x,i)=>el('div',{className:'row'},x.type==='photo'?el('img',{src:x.data,alt:'Handwritten note'}):el('audio',{src:x.data,controls:true}),el('button',{textContent:'Remove note',onclick:()=>{keep();o.notes.splice(i,1);put(o);open(o)}}))),
+  el('div',{className:'row'},el('button',{textContent:'Record voice note',onclick:e=>{keep();record(e.target,o)}}),el('label',{className:'b'},'Photo of handwritten note',el('input',{type:'file',accept:'image/*',capture:'environment',hidden:true,onchange:e=>{const f=e.target.files[0];if(!f)return;keep();const i=new Image();i.onload=()=>{addNote(o,'photo',canvas(i,i.width,i.height).toDataURL('image/jpeg',.8));open(o)};i.src=URL.createObjectURL(f)}}))),el('div',{className:'row'},el('label',{className:'b'},'Retake photo',el('input',{type:'file',accept:'image/*',capture:'environment',hidden:true,onchange:e=>{const f=e.target.files[0];if(!f)return;keep();const i=new Image();i.onload=()=>{o.img=canvas(i,i.width,i.height).toDataURL('image/jpeg',.8);o.full='';URL.revokeObjectURL(i.src);put(o);draw();open(o)};i.src=URL.createObjectURL(f)}}))),
+  el('div',{className:'row'},del,el('button',{className:'go',textContent:'Save',onclick:()=>{Object.assign(o,{name:n.value,note:note.value,tag:t.value,bin:b.value});put(o);draw();d.close()}})));if(!d.open)d.showModal()}
+
+function move(list,b){list.forEach(o=>{o.bin=b.id;put(o)});draw();const t='Moved '+list.length+(list.length===1?' item to ':' items to ')+b.name;say(t);toast(t)}
+function toast(t){const n=el('div',{textContent:t});n.setAttribute('role','status');n.style.cssText='position:fixed;left:12px;right:12px;bottom:100px;padding:14px;border-radius:12px;background:#163a4a;color:#fff;text-align:center;font-weight:700;z-index:20';document.body.append(n);setTimeout(()=>n.remove(),3000)}
+function newBin(name){let n=1;while(bins.some(b=>b.name==='Bin '+n))n++;const b={id:crypto.randomUUID(),type:'bin',name:name.trim()||'Bin '+n,loc:''};bins.push(b);put(b);return b}
+function transfer(){const d=$('dlg'),list=items.filter(o=>o.bin==='temp'),dest=bins.filter(b=>b.id!=='temp');
+ const s=el('select');dest.forEach(b=>s.add(new Option(b.name+(b.loc?', '+b.loc:''),b.id)));s.add(new Option('➕ New bin','new'));
+ const name=el('input',{placeholder:'New bin name (optional)',hidden:s.value!=='new'});s.onchange=()=>{name.hidden=s.value!=='new'};
+ const boxes=list.map(o=>el('input',{type:'checkbox',checked:true}));
+ const close=el('button',{textContent:'Cancel',onclick:()=>d.close()});
+ const go=el('button',{className:'go',textContent:'Move selected',disabled:!list.length,onclick:()=>{const chosen=list.filter((o,i)=>boxes[i].checked);if(!chosen.length){d.querySelector('p').textContent='Tick at least one item first.';return}const b=s.value==='new'?newBin(name.value):dest.find(x=>x.id===s.value);d.close();move(chosen,b)}});
+ d.replaceChildren(el('p',{textContent:!list.length?'The temporary bin is empty.':'Choose items and a bin, then tap Move selected.'}),s,name,el('div',{className:'row'},close,go),
+  ...list.map((o,i)=>{const im=el('img',{src:o.img,alt:''});im.style.cssText='width:64px;height:64px;object-fit:cover;vertical-align:middle;margin:0 8px';return el('label',{className:'row'},el('span',{},boxes[i],im,o.name))}));d.showModal()}
+
+function addNote(b,type,data){b.notes=[...(b.notes||[]),{type,data}];put(b)}
+async function record(btn,b){if(btn.rec)return btn.rec.stop();if(timer)$('start').click();
+ let m;try{m=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){btn.textContent='Mic blocked: try Safari or Video note';return say('Microphone is unavailable here.')}
+ const r=btn.rec=new MediaRecorder(m,MediaRecorder.isTypeSupported('audio/mp4')?{mimeType:'audio/mp4'}:{}),parts=[],d=$('dlg'),stop=()=>{if(r.state!=='inactive')r.stop()},t=setTimeout(stop,60000);
+ r.ondataavailable=e=>parts.push(e.data);
+ r.onstop=()=>{clearTimeout(t);d.removeEventListener('close',stop);m.getTracks().forEach(x=>x.stop());btn.rec=null;const f=new FileReader();f.onload=()=>{addNote(b,'audio',f.result);if(d.open)(b.type==='memo'?(memo=b,drawMemo()):b.type==='item'?open(b):sheet(b))};f.readAsDataURL(new Blob(parts,{type:r.mimeType}))};
+ d.addEventListener('close',stop);speechSynthesis.cancel();r.start();btn.textContent='Stop recording'}
+function sheet(b){const d=$('dlg'),inside=items.filter(o=>o.bin===b.id),text=el('input',{placeholder:'Type a note'});
+ const file=(label,accept,fn)=>el('label',{className:'b'},label,el('input',{type:'file',accept,capture:'environment',hidden:true,onchange:e=>{const f=e.target.files[0];if(f)fn(f)}}));
+ const photo=f=>{const i=new Image();i.onload=()=>{addNote(b,'photo',canvas(i,i.width,i.height).toDataURL('image/jpeg',.8));sheet(b)};i.src=URL.createObjectURL(f)};
+ const video=f=>{if(f.size>15e6)return say('That video is too large. Record a shorter one.');const r=new FileReader();r.onload=()=>{addNote(b,'video',r.result);sheet(b)};r.readAsDataURL(f)};
+ const notes=(b.notes||[]).map((n,i)=>el('div',{className:'row'},n.type==='text'?el('span',{textContent:n.data}):n.type==='photo'?el('img',{src:n.data,alt:'Handwritten note'}):el(n.type==='audio'?'audio':'video',{src:n.data,controls:true,playsInline:true}),el('button',{textContent:'Remove',onclick:()=>{b.notes.splice(i,1);put(b);sheet(b)}})));
+ d.replaceChildren(el('h2',{textContent:b.name}),el('p',{textContent:b.loc}),el('p',{textContent:inside.length+' items: '+inside.map(o=>o.name+(o.note?' ('+o.note+')':'')).join(', ')}),...notes,
+  el('div',{className:'row'},text,el('button',{textContent:'Add note',onclick:()=>{if(text.value.trim()){addNote(b,'text',text.value.trim());sheet(b)}}})),
+  el('div',{className:'row'},file('Photo of handwritten note','image/*',photo),file('Video note','video/*',video),el('button',{textContent:'Record voice note',onclick:e=>record(e.target,b)})),
+  el('div',{className:'row'},el('button',{textContent:'Close',onclick:()=>d.close()}),el('button',{className:'go',textContent:'Save printable sheet',onclick:()=>printSheet(b,inside)})));
+ if(!d.open)d.showModal()}
+async function printSheet(b,inside){const W=850,load=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+ const m=el('canvas').getContext('2d');m.font='28px sans-serif';
+ const lines=[];const wrap=t=>{let l='';for(const w of t.split(' ')){if(l&&m.measureText(l+' '+w).width>W-80){lines.push(l);l=w}else l=l?l+' '+w:w}lines.push(l)};
+ const notes=b.notes||[];wrap('Contents ('+inside.length+' items)');inside.forEach(o=>wrap('- '+o.name+(o.note?' ('+o.note+')':'')));
+ notes.filter(n=>n.type==='text').forEach(n=>wrap('Note: '+n.data));if(notes.some(n=>n.type==='video'))wrap('Video note saved in Bin Scout.');if(notes.some(n=>n.type==='audio'))wrap('Voice note saved in Bin Scout.');
+ const pics=(await Promise.all(notes.filter(n=>n.type==='photo').map(n=>load(n.data)))).filter(Boolean),code=await load(qr(b));
+ const c=el('canvas',{width:W,height:360+lines.length*38+pics.reduce((s,i)=>s+i.height*(W-80)/i.width+20,0)}),g=c.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,W,c.height);g.fillStyle='#000';g.font='bold 54px sans-serif';g.fillText(b.name,40,90,500);g.font='32px sans-serif';g.fillText(b.loc,40,140,500);g.drawImage(code,W-290,30,250,250);
+ g.font='28px sans-serif';let y=330;lines.forEach(l=>{g.fillText(l,40,y,W-80);y+=38});pics.forEach(i=>{const h=i.height*(W-80)/i.width;g.drawImage(i,40,y,W-80,h);y+=h+20});
+ c.toBlob(x=>give('sheet-'+b.name.replace(/\W+/g,'-')+'.png',x))}
+
+function mergeBin(from){const d=$('dlg'),s=el('select');bins.filter(b=>b!==from).forEach(b=>s.add(new Option(b.name+(b.loc?', '+b.loc:''),b.id)));
+ d.replaceChildren(el('p',{textContent:'Move everything in '+from.name+' into the bin below, then remove '+from.name+'.'}),s,el('div',{className:'row'},el('button',{textContent:'Cancel',onclick:()=>d.close()}),el('button',{className:'go',textContent:'Merge bins',onclick:()=>{const to=bins.find(b=>b.id===s.value);
+  to.notes=[...(to.notes||[]),...(from.notes||[])];to.alias=[...(to.alias||[]),...(from.alias||[]),from.code||'binscout:'+from.id];put(to);
+  if(cur===from.id)cur=to.id;bins=bins.filter(b=>b!==from);if(db)store().delete(from.id);move(items.filter(o=>o.bin===from.id),to);d.close()}})));d.showModal()}
+
+const stem=w=>w.length>3?w.replace(/(ses|xes|ches|shes)$/,m=>m.slice(0,-2)).replace(/([^s])s$/,'$1'):w;
+const toks=t=>(String(t||'').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).map(stem);
+function near(a,b){if(b.includes(a))return true;if(a.length<4||Math.abs(a.length-b.length)>1)return false;let i=0;while(a[i]===b[i])i++;return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i)}
+function search(query){const skip=['where','is','are','my','the','a','an','find','show','me','for','in','of','i','do','have'],words=toks(query).filter(w=>!skip.includes(w));if(!words.length)return items;
+ const scored=items.map(o=>{const b=bins.find(x=>x.id===o.bin)||{},name=toks(o.name),rest=toks([o.details,o.note,o.tag,b.name,b.loc,...(b.notes||[]).filter(n=>n.type==='text').map(n=>n.data)].join(' '));let n=0,score=0;
+  for(const w of words){const s=name.some(t=>near(w,t))?3:rest.some(t=>near(w,t))?1:0;if(s)n++;score+=s}return{o,n,score}});
+ const all=scored.filter(x=>x.n===words.length);return(all.length?all:scored.filter(x=>x.n)).sort((a,b)=>b.n-a.n||b.score-a.score).map(x=>x.o)}
+function answer(q){const hit=search(q);$('q').value=q;$('ft').value=$('fb').value='';show('find');draw();
+ say(hit.length?hit.slice(0,3).map(o=>{const b=bins.find(x=>x.id===o.bin)||{};return o.name+' is in '+b.name+(b.loc?', '+b.loc:'')}).join('. '):'Nothing found for '+q)}
+
+function draw(){const lp=$('lastpic'),has=last&&items.includes(last);lp.hidden=!has;if(has){const i=el('img',{src:last.img,alt:''});i.style.cssText='width:64px;height:64px;object-fit:cover;vertical-align:middle;margin-right:8px';lp.replaceChildren(i,last.name+(last.note?', '+last.note:'')+' (tap to add a note)');lp.onclick=()=>open(last)}
+ const s=$('cur');s.replaceChildren(...bins.map(b=>new Option(b.name,b.id)));s.value=cur;
+ const fb=$('fb'),pick=fb.value;fb.replaceChildren(new Option('All bins',''),...bins.map(b=>new Option(b.name,b.id)));fb.value=bins.some(b=>b.id===pick)?pick:'';
+ const hit=shown=search($('q').value).filter(o=>(!$('ft').value||o.tag===$('ft').value)&&(!fb.value||o.bin===fb.value));
+ $('count').textContent=hit.length+' of '+items.length+' items'+(picks?', '+picks.size+' selected':'');
+ $('selbar').hidden=!picks;$('sel').textContent=picks?'Done selecting':'Select items';$('seldel').textContent='Delete';
+ {const d=$('seldest'),was=d.value;d.replaceChildren(new Option('Choose a bin…',''),...bins.map(b=>new Option('To '+b.name,b.id)),new Option('➕ To a new bin','new'));if(was==='new'||bins.some(b=>b.id===was))d.value=was}
+ $('grid').replaceChildren(...hit.map(o=>{const b=bins.find(x=>x.id===o.bin)||{};return el('button',{className:picks&&picks.has(o.id)?'go':'',onclick:e=>{if(!picks)return open(o);const on=!picks.has(o.id);on?picks.add(o.id):picks.delete(o.id);e.currentTarget.classList.toggle('go',on);$('count').textContent=shown.length+' of '+items.length+' items, '+picks.size+' selected';$('seldel').textContent='Delete'}},el('img',{src:o.img,alt:''}),el('span',{},el('b',{textContent:o.name}),'\n'+(b.name||'No bin')+(b.loc?', '+b.loc:'')+(o.note?'\n'+o.note:'')+(o.tag?'\n'+o.tag:'')))}));
+ $('list').replaceChildren(...bins.map(b=>{const inside=items.filter(o=>o.bin===b.id);
+  const btn=(textContent,onclick)=>el('button',{textContent,onclick});
+  const loc=el('input',{value:b.loc,placeholder:'Location',onchange:e=>{b.loc=e.target.value;put(b);draw()}});
+  return el('div',{className:'bin'},el('input',{className:'name',value:b.name,onchange:e=>{b.name=e.target.value.trim()||b.name;put(b);draw()}}),el('img',{src:qr(b),alt:'QR code for '+b.name}),el('b',{textContent:inside.length+' items'}),el('div',{className:'thumbs'},...inside.map(o=>el('img',{src:o.img,alt:o.name,onclick:()=>open(o)}))),el('div',{className:'row'},loc),el('div',{className:'row'},
+   btn('Note sheet',()=>sheet(b)),...(b.id==='temp'?[]:[btn('Merge into another bin',()=>mergeBin(b))]),btn('View items',()=>{$('q').value=$('ft').value='';$('fb').value=b.id;show('find');draw()}),btn('Save label',()=>label(b)),btn('Link my code',()=>{linking=b;show('scan');say('Show the code for '+b.name)}),
+   ...(b.id==='temp'?[btn('Transfer items',transfer)]:[btn('Move all temporary items here',()=>move(items.filter(o=>o.bin==='temp'),b))])))}))}
+function show(t){for(const x of ['home','scan','find','bins','notes','help'])$(x).hidden=x!==t;document.querySelector('nav').hidden=t==='home';document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='notes')drawMemo()}
+function goHome(){if(timer)$('start').click();endReview();if($('dlg').open)$('dlg').close();show('home')}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>b.dataset.t==='home'?goHome():show(b.dataset.t));
+new MutationObserver(()=>{const d=$('dlg');if(d.firstChild&&!d.querySelector('.dh'))d.prepend(el('button',{className:'dh',textContent:'🏠 Home',onclick:goHome}))}).observe($('dlg'),{childList:true});
+show('home');
+$('cur').onchange=e=>cur=e.target.value;$('q').oninput=$('ft').onchange=$('fb').onchange=draw;
+$('all').onclick=()=>{const on=$('grid').classList.toggle('tiles');if(on){$('q').value=$('ft').value=$('fb').value='';draw()}$('all').textContent=on?'Back to list':'Show all thumbnails'};
+$('focus').onchange=e=>$('vw').classList.toggle('on',e.target.checked);
+$('reset').onclick=()=>{const d=$('dlg');d.replaceChildren(el('p',{textContent:'Remove all '+items.length+' items from this phone? Bins, locations, bin notes and settings stay. This cannot be undone.'}),
+ el('div',{className:'row'},el('button',{textContent:'Cancel',onclick:()=>d.close()}),el('button',{className:'go',textContent:'Reset to 0',onclick:()=>{endReview();items.forEach(o=>db&&store().delete(o.id));items=[];last=null;batchList=[];shot=null;$('q').value='';draw();d.close();say('All items reset to zero')}})));d.showModal()};
+$('rev').onclick=()=>review(batchList.filter(o=>items.includes(o)));
+$('vs').onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R||timer)return say(timer?'Say find, then the item name.':'Voice search is not supported here.');const r=new R();r.onresult=e=>answer(e.results[0][0].transcript.replace(/[.?!]$/,''));r.onerror=()=>say('I did not hear that.');r.start()};
+$('add').onclick=()=>{let n=1;while(bins.some(b=>b.name==='Bin '+n))n++;const b={id:crypto.randomUUID(),type:'bin',name:$('bn').value.trim()||'Bin '+n,loc:$('bl').value};bins.push(b);put(b);cur=b.id;$('bn').value=$('bl').value='';draw()};
+function mergeData(list){for(const o of list){if(o.type==='memo'){mergeMemo(o);continue}if(!o.id||!['bin','item'].includes(o.type))continue;const a=o.type==='bin'?bins:items,i=a.findIndex(x=>x.id===o.id);if(i<0){a.push(o);put(o,true);continue}
+ const mine=a[i],win=(o.at||0)>(mine.at||0)?o:mine;win.notes=[...new Map([...(mine.notes||[]),...(o.notes||[])].map(n=>[n.type+n.data,n])).values()];a[i]=win;put(win,true)}draw();say('Backup merged')}
+$('rest').onchange=async e=>{try{mergeData(JSON.parse(await e.target.files[0].text()))}catch(x){say('That file is not a Bin Scout backup.')}e.target.value=''};
+async function cloud(){const c=window.claude,a=await c?.use('assets'),db=await c?.use('db'),u=await c?.use('user');if(!a||!db||!u)throw 0;return{a,doc:db.doc('data/users/'+await u.id()+'/cloud')}}
+$('up').onclick=async()=>{const data=new Blob([JSON.stringify(everything())],{type:'application/json'});if(data.size>32e6)return say('Too large for one cloud backup. Use Save backup instead.');
+ say('Saving to cloud');try{const{a,doc}=await cloud(),snap=await doc.get(),{id}=await a.upload(data);await doc.set({ids:[...(snap.exists?snap.data().ids:[]),id]});say('Saved to cloud')}catch(x){say('Cloud save failed.')}};
+$('down').onclick=async()=>{say('Checking cloud');try{const{doc}=await cloud(),snap=await doc.get();if(!snap.exists)return say('No cloud backup yet.');const ids=snap.data().ids,r=await fetch('/_blob/'+ids[ids.length-1]);if(!r.ok)throw 0;mergeData(await r.json())}catch(x){say('Cloud restore failed.')}};
+$('share').onclick=()=>{const q=v=>'"'+String(v||'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';give('bin-scout-items.csv',[['Item','Note','Tag','Bin','Location'],...items.map(o=>{const b=bins.find(x=>x.id===o.bin)||{};return[o.name,o.note,o.tag,b.name,b.loc]})].map(r=>r.map(q).join(',')).join('\n'))};
+document.addEventListener('click',()=>{try{speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}},{once:true});
+const stamp=()=>new Date().toISOString().slice(0,10),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function lastBackup(){let t;try{t=localStorage.getItem('lastBackup')}catch(e){}$('lb').textContent=t?'Last backup saved: '+new Date(+t).toLocaleString():'No backup saved yet. Save one after each packing session.'}
+async function backup(){if(await give('bin-scout-backup-'+stamp()+'.json',JSON.stringify(everything()))){try{localStorage.setItem('lastBackup',Date.now())}catch(e){}lastBackup()}}
+$('save').onclick=backup;lastBackup();
+$('print').onclick=()=>{const body=bins.map(b=>{const list=items.filter(o=>o.bin===b.id);return '<section><img class="qr" src="'+qr(b)+'"><h2>'+esc(b.name)+'</h2><p>'+esc(b.loc)+' ('+list.length+' items)</p>'+(b.notes||[]).filter(n=>n.type==='text').map(n=>'<p>Note: '+esc(n.data)+'</p>').join('')+'<table>'+list.map(o=>'<tr><td><img src="'+esc(o.img)+'"></td><td><b>'+esc(o.name)+'</b><br>'+esc([o.note,o.tag].filter(Boolean).join(', '))+'</td></tr>').join('')+'</table></section>'}).join('');
+ give('bin-scout-inventory-'+stamp()+'.html','<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Bin inventory</title><style>body{font-family:sans-serif;margin:16px}section{margin-bottom:28px;clear:both}.qr{float:right;width:110px}table{border-collapse:collapse;width:100%;clear:both}td{border-bottom:1px solid #999;padding:4px}td img{width:70px;height:70px;object-fit:cover}td:first-child{width:80px}tr{break-inside:avoid}</style><h1>Bin inventory, '+stamp()+'</h1>'+body)};
+$('full').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let list;try{list=JSON.parse(await f.text()).filter(o=>o.id&&['bin','item','memo'].includes(o.type));if(!list.some(o=>o.type==='bin'))throw 0}catch(x){return say('That file is not a Bin Scout backup.')}
+ const d=$('dlg'),n=list.filter(o=>o.type==='item').length;
+ d.replaceChildren(el('p',{textContent:'Replace the '+items.length+' items on this phone with the '+n+' items in this backup? Anything not in the file will be removed.'}),
+  el('div',{className:'row'},el('button',{textContent:'Save current first',onclick:backup})),
+  el('div',{className:'row'},el('button',{textContent:'Cancel',onclick:()=>d.close()}),el('button',{className:'go',textContent:'Restore',onclick:()=>{endReview();if(db)store().clear();items=[];bins=[];last=null;batchList=[];cur='temp';memo={id:'memo',type:'memo',notes:[]};for(const o of list){if(o.type==='memo'){memo=o;put(o,true);continue}(o.type==='bin'?bins:items).push(o);put(o,true)}
+   if(!bins.some(b=>b.id==='temp'))bins.unshift({id:'temp',type:'bin',name:'Temporary Bin 1',loc:'Holding area'});draw();d.close();say('Backup restored')}})));d.showModal()};
+let memo={id:'memo',type:'memo',notes:[]};
+const everything=()=>[...bins,...items,memo];
+function mergeMemo(o){const [first,second]=(o.at||0)>(memo.at||0)?[memo,o]:[o,memo];memo={...second,notes:[...new Map([...(first.notes||[]),...(second.notes||[])].map(n=>[n.type+n.data,n])).values()]};put(memo,true)}
+function drawMemo(){$('ml').replaceChildren(...(memo.notes||[]).map((n,i)=>{const tick=el('input',{type:'checkbox',checked:!!n.done,onchange:()=>{n.done=tick.checked;put(memo);drawMemo()}});
+  const body=n.type==='text'?el('span',{textContent:n.data}):n.type==='photo'?el('img',{src:n.data,alt:'Picture note'}):el(n.type==='audio'?'audio':'video',{src:n.data,controls:true,playsInline:true});
+  if(n.type==='text'&&n.done)body.style.textDecoration='line-through';if(n.type==='photo'||n.type==='video')body.style.maxWidth='100%';
+  const del=el('button',{textContent:'Remove',onclick:()=>{if(del.textContent==='Remove')del.textContent='Tap again to remove';else{memo.notes.splice(i,1);put(memo);drawMemo()}}});
+  return el('div',{className:'bin'},el('label',{},tick,n.done?' Done':' To do'),el('div',{},body),del)}))}
+function addText(t){addNote(memo,'text',t);drawMemo()}
+$('madd').onclick=()=>{const t=$('mt').value.trim();if(t){addText(t);$('mt').value=''}};
+$('mrec').onclick=e=>record(e.target,memo);
+$('mpic').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const i=new Image();i.onload=()=>{addNote(memo,'photo',canvas(i,i.width,i.height).toDataURL('image/jpeg',.8));drawMemo()};i.src=URL.createObjectURL(f)};
+$('mvid').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>15e6)return say('That video is too large. Record a shorter one.');const r=new FileReader();r.onload=()=>{addNote(memo,'video',r.result);drawMemo()};r.readAsDataURL(f)};
+let shown=[];
+const picked=()=>items.filter(o=>picks&&picks.has(o.id));
+$('sel').onclick=()=>{picks=picks?null:new Set();draw()};
+$('selall').onclick=()=>{if(!picks)return;shown.forEach(o=>picks.add(o.id));draw()};
+$('selmove').onclick=()=>{const list=picked(),v=$('seldest').value;if(!list.length)return toast('Tap the items you want first.');const b=v==='new'?newBin(''):bins.find(x=>x.id===v);if(!b)return toast('Choose a bin in the list first.');picks=null;move(list,b)};
+$('seldel').onclick=e=>{const list=picked();if(!list.length)return;if(e.target.textContent==='Delete'){e.target.textContent='Tap again to delete '+list.length;return}picks=null;list.forEach(drop);$('count').textContent='Deleted '+list.length};
+load();
+</script></body></html>
