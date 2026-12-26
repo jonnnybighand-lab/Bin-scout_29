@@ -32,7 +32,7 @@ input[type=checkbox]{min-height:0;width:22px;height:22px;vertical-align:middle}
 nav.row{position:fixed;left:0;right:0;bottom:0;margin:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1.5px solid var(--line);z-index:5}body{padding-bottom:88px}summary{padding:14px;font-weight:700;border:1.5px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;margin:8px 0}h4{margin:18px 0 4px}
 #home .tile:nth-of-type(2){border-left-color:#2a9d8f}#home .tile:nth-of-type(3){border-left-color:#c8924a}#home .tile:nth-of-type(4){border-left-color:#e4572e}#home .tile:nth-of-type(5){border-left-color:#5b7db1}
 </style><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&display=swap" rel="stylesheet"></head><body>
-<header><button data-t="home">🏠 Home</button><b>Bin Scout<small id="ver" style="display:block;font-size:12px;font-weight:600">v2.9 · Claude</small></b><button data-t="notes" style="margin-left:auto">📝 Notes</button></header>
+<header><button data-t="home">🏠 Home</button><b>Bin Scout<small id="ver" style="display:block;font-size:12px;font-weight:600">v3 · Claude</small></b><button data-t="notes" style="margin-left:auto">📝 Notes</button></header>
 <nav class="row"><button data-t="scan">Scan</button><button data-t="find">Find</button><button data-t="bins">Bins</button><button data-t="notes">Notes</button></nav>
 
 <section id="home">
@@ -67,7 +67,7 @@ nav.row{position:fixed;left:0;right:0;bottom:0;margin:0;padding:8px 8px calc(8px
 <div class="row"><button class="go" id="start">Start hands-free</button><button id="snap">Take single photo</button></div>
 <label><input type="checkbox" id="focus"> Focus on what I’m holding</label>
 <div id="vw"><video id="v" playsinline muted></video><div id="box"></div></div>
-<button class="go" id="now" style="display:none;width:100%;margin:8px 0">Take picture now</button>
+<button class="go" id="now" style="display:none;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:50;margin:0;padding:16px;font-size:1.2rem">Take picture now</button>
 <div class="row"><select id="cam" aria-label="Camera"><option value="environment">Back camera</option><option value="user">Front camera</option></select></div>
 <div class="row"><select id="trig"><option value="say">Take a picture when I say “shoot”</option><option value="auto">Take pictures automatically</option></select></div>
 <button id="lastpic" hidden style="width:100%"></button>
@@ -228,7 +228,7 @@ $('start').onclick=async()=>{
  try{speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch(e){}
  if(timer){clearInterval(timer);timer=0;rec?.stop();torch(false);stream.getTracks().forEach(t=>t.stop());waiting=0;naming=false;$('start').textContent='Start hands-free';$('now').style.display='none';say('Scanning stopped');return}
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$('cam').value,width:{ideal:1280}}})}catch(e){return say('Live camera is unavailable here. Open this page in Safari or Chrome, or use Take photo.')}
- $('v').srcObject=stream;await $('v').play();timer=setInterval(tick,600);$('start').textContent='Stop scanning';$('now').style.display='block';
+ $('v').srcObject=stream;$('now').style.display='block';await $('v').play();timer=setInterval(tick,600);$('start').textContent='Stop scanning';
  try{navigator.wakeLock?.request('screen').catch(()=>{})}catch(e){}
  const flash=stream.getVideoTracks()[0].getCapabilities?.().torch;say((listen()?($('trig').value==='say'?'Ready. Say shoot.':'Ready. Show me an object.'):'Camera ready. Voice commands are not supported here.')+(flash?' Flash is ready.':' The flash may not work in this browser.'))};
 for(const id of ['cam','trig']){try{const x=localStorage.getItem('bs-'+id);if(x)$(id).value=x}catch(e){}

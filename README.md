@@ -1,3 +1,1 @@
-# Bin Scout
-
-Upload these files to a GitHub repository, then open Settings > Pages and deploy from the main branch.
+Upload index.html to a public GitHub repository, then Settings > Pages > Deploy from a branch > main / (root).
