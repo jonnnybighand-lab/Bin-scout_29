@@ -65,6 +65,8 @@ nav.row{position:fixed;left:0;right:0;bottom:0;margin:0;padding:8px 8px calc(8px
 <label>Filling bin <select id="cur"></select></label>
 <div id="msg" aria-live="assertive">Ready</div>
 <div class="row"><button class="go" id="start">Start hands-free</button><button id="snap">Take single photo</button></div>
+<button id="idall" style="width:100%;margin:8px 0;display:none">Identify unnamed items with AI</button>
+<details id="gem" style="margin:8px 0"><summary>Gemini key (for copies outside Claude)</summary><label>Gemini API key<input id="gkey" type="password" autocomplete="off" placeholder="Paste key"></label><label>Model<input id="gmodel" value="gemini-3.5-flash"></label><div class="row"><button id="gsave">Save</button><button id="gclear">Remove key</button></div><p style="font-size:13px">Saved only on this device and sent only to Google when identifying. Claude's own AI is used first when it is available.</p></details>
 <label><input type="checkbox" id="focus"> Focus on what I’m holding</label>
 <div id="vw"><video id="v" playsinline muted></video><div id="box"></div></div>
 <button class="go" id="now" style="display:none;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:50;margin:0;padding:16px;font-size:1.2rem">Take picture now</button>
@@ -120,9 +122,27 @@ function canvas(src,w,h,max=900){const s=Math.min(1,max/Math.max(w,h)),c=el('can
 const blob=c=>new Promise(r=>c.toBlob(r,'image/jpeg',.8));
 async function torch(on){try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:on}]})}catch(e){}}
 
+function gKey(){try{return localStorage.getItem('bs-gkey')||''}catch(e){return ''}}
+function gModel(){try{return localStorage.getItem('bs-gmodel')||'gemini-3.5-flash'}catch(e){return 'gemini-3.5-flash'}}
+const b64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(b)});
+async function geminiJson(prompt,o){const parts=[];for(const im of(o&&o.images)||[])parts.push({inlineData:{mimeType:im.type||'image/jpeg',data:await b64(im)}});parts.push({text:prompt});
+ let r;try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(gModel())+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gKey()},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json'}})})}catch(e){throw{code:'network',message:'Could not reach Gemini. Check your connection.'}}
+ if(r.status===429)throw{code:'rate_limited',message:'Gemini is busy. Try again soon.'};
+ if(!r.ok){let m='Gemini error '+r.status;try{m+=': '+(await r.json()).error.message}catch(e){}throw{code:'gemini',message:m}}
+ const d=await r.json(),t=((d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts)||[]).map(p=>p.text||'').join('');
+ try{return JSON.parse(t.replace(/^```(?:json)?|```$/g,'').trim())}catch(e){throw{code:'parse',message:'Gemini gave an unreadable answer.'}}}
+async function getAI(){try{const a=await window.claude?.use('sample');if(a)return a}catch(e){}return gKey()?{json:geminiJson}:null}
+function dataBlob(u){const p=u.split(','),m=(p[0].match(/:(.*?);/)||[])[1]||'image/jpeg',a=atob(p[1]),b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a.charCodeAt(i);return new Blob([b],{type:m})}
+function updIdAll(){const b=$('idall');if(!b)return;const n=items.filter(o=>o.type==='item'&&!o.ai&&o.img).length;b.style.display=n?'block':'none';b.textContent='Identify '+n+' unnamed item'+(n===1?'':'s')+' with AI'}
+async function identifyAll(){if(busy||timer)return say(timer?'Stop scanning first':'Please wait');const todo=items.filter(o=>o.type==='item'&&!o.ai&&o.img);if(!todo.length)return say('Nothing to identify');const ai=await getAI();if(!ai)return say('AI is not available here. Add a Gemini key under Gemini key, or open the Claude link.');busy=true;let n=0,stopped='';
+ for(const o of todo){$('msg').textContent='Identifying '+(n+1)+' of '+todo.length+'…';
+  try{const r=await Promise.race([new Promise((_,no)=>setTimeout(()=>no({message:'timeout'}),60000)),ai.json('Home inventory. Name only the main object in this photo. Reply only with JSON {"items":[{"name":"short name","details":"brand, colour, visible text, category, other common names"}]}. Empty list if there is no object.',{images:[dataBlob(o.img)]})]);const f=(r.items||[])[0];if(f&&f.name){o.name=String(f.name);o.ai=o.name;o.details=String(f.details||'');put(o);n++;draw()}}
+  catch(e){if(e.code==='rate_limited'){stopped=' The AI needs a short rest. Tap the button again in a minute to continue.';break}}}
+ busy=false;draw();say('Named '+n+' of '+todo.length+'.'+stopped+' Please check them in your list.')}
+{const d0=draw;draw=function(){d0();updIdAll()}}
 async function identify(c,frames,auto){
  if(busy)return;busy=true;const had=items.length;say(frames?'Looking':'Picture taken. Looking');
- try{const ai=await window.claude?.use('sample');if(!ai)throw{message:'AI is not available in this view'};
+ try{const ai=await getAI();if(!ai)throw{message:'AI is not available in this view. Add a Gemini key under Gemini key.'};
   const r=await Promise.race([new Promise((_,no)=>setTimeout(()=>no({message:'The AI took too long. Try again.'}),90000)),ai.json('Home inventory. '+(frames==='batch'?'This photo looks into a storage bin. List every separate item you can see, not the bin itself. Give each item "box":[left,top,width,height] as fractions from 0 to 1.':frames?'This image is a grid of video frames numbered 0-5, left to right, top to bottom. List every distinct object once.':'Name only the object being held up or placed in front of the camera. Ignore the room, furniture, bare hands and loose paper notes.')+' Reply only with JSON {"items":[{"name":"short name","details":"brand, colour, visible text, category, other common names","frame":0}]}. Empty list if there is no object.',{images:[await blob(c)]})]);
   const found=r.items||[];
   for(const f of found){let pic=c;
@@ -142,7 +162,7 @@ function onCode(x){if(linking){linking.code=x;put(linking);cur=linking.id;say('C
 
 async function readNote(){const v=$('v'),o=last;if(busy||!o||!v.videoWidth)return;busy=true;waiting=0;naming=false;
  say('Hold up your note');await new Promise(r=>setTimeout(r,5000));
- try{const ai=await window.claude.use('sample');await torch(true);await new Promise(r=>setTimeout(r,500));const c=canvas(v,v.videoWidth,v.videoHeight);await torch(false);
+ try{const ai=await getAI();await torch(true);await new Promise(r=>setTimeout(r,500));const c=canvas(v,v.videoWidth,v.videoHeight);await torch(false);
   const text=String((await ai.json('Transcribe the handwritten or printed note in this photo. Reply only with JSON {"text":""}, empty if unreadable.',{images:[await blob(c)]})).text||'');
   if(text){o.note=(o.note+' '+text).trim();put(o);draw();say(o.name+'. Note: '+text)}else say('I could not read it. Say read note to try again.')
  }catch(e){say('Note not read. Try again.')}
@@ -235,6 +255,10 @@ for(const id of ['cam','trig']){try{const x=localStorage.getItem('bs-'+id);if(x)
  $(id).addEventListener('change',async()=>{try{localStorage.setItem('bs-'+id,$(id).value)}catch(e){}if(id==='cam'&&timer){await $('start').onclick();await $('start').onclick()}})}
 $('snap').onclick=()=>timer?grab():$('photo').click();
 $('now').onclick=()=>{if(busy||!timer)return;endReview();waiting=0;naming=false;grab()};
+$('idall').onclick=identifyAll;
+$('gmodel').value=gModel();
+$('gsave').onclick=()=>{try{const k=$('gkey').value.trim();if(k)localStorage.setItem('bs-gkey',k);localStorage.setItem('bs-gmodel',$('gmodel').value.trim()||'gemini-3.5-flash');$('gkey').value='';say(k?'Gemini key saved on this device':'Model saved')}catch(e){say('Could not save the key in this view.')}};
+$('gclear').onclick=()=>{try{localStorage.removeItem('bs-gkey');say('Gemini key removed')}catch(e){}};
 {const c=$('pad'),g=c.getContext('2d');let strokes=[],s=null,id=null,type='',erase=false,pen=false;
 const seg=(k,a,b)=>{g.strokeStyle=k.erase?'#fff':'#14232f';g.lineWidth=k.erase?48:2+b[2]*7;g.lineCap='round';g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0]+.1,b[1]);g.stroke()};
 const paint=()=>{g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);for(const k of strokes)k.p.forEach((q,i)=>seg(k,k.p[i-1]||q,q))};
